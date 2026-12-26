@@ -1,42 +1,47 @@
 /**
  * Firefox puts the cursor in the address bar of a new tab, whatever the page focuses. It doesn't do
- * that to a tab an add-on opens, so the first page swaps its tab for one of those.
+ * that to a tab an add-on opens, so the first page swaps its tab for one of those. The new tab loads
+ * out of sight while the first stays on screen, so the swap doesn't delay what you see.
  */
 
 /** Holds the id of the tab being replaced. localStorage, because the new page must read it at once. */
 const REPLACING = 'replacingTab';
 
-/** True if this tab is about to be replaced, so there is no point drawing the page. */
-export async function takeFocus(): Promise<boolean> {
+/** Call once the page is drawn. */
+export async function takeFocus(): Promise<void> {
   const replaced = localStorage.getItem(REPLACING);
   if (replaced !== null) {
     localStorage.removeItem(REPLACING);
-    closeOnceBlank(Number(replaced)).catch((error: unknown) => console.error(error));
-    return false;
+    return replace(Number(replaced));
   }
   // Reloading, going back, or the Home button in a used tab: keep the tab and its history.
   const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
-  if (entry?.type !== 'navigate' || history.length > 1) return false;
+  if (entry?.type !== 'navigate' || history.length > 1) return;
+  const tab = await browser.tabs.getCurrent();
+  if (tab?.id === undefined || !tab.active) return;
+  // Opening a tab in a container needs the cookies permission, and swapping would lose the container.
+  if (tab.cookieStoreId?.startsWith('firefox-container-')) return;
+  localStorage.setItem(REPLACING, String(tab.id));
   try {
-    const tab = await browser.tabs.getCurrent();
-    if (tab?.id === undefined || !tab.active) return false;
-    // Opening a tab in a container needs the cookies permission, and swapping would lose the container.
-    if (tab.cookieStoreId?.startsWith('firefox-container-')) return false;
-    localStorage.setItem(REPLACING, String(tab.id));
-    await browser.tabs.create({ url: location.pathname, windowId: tab.windowId, index: tab.index + 1, pinned: tab.pinned });
+    await browser.tabs.create({ url: location.pathname, active: false, windowId: tab.windowId, index: tab.index + 1, pinned: tab.pinned });
   } catch (error) {
     // The page still works, with the cursor in the address bar.
     localStorage.removeItem(REPLACING);
-    console.error(error);
-    return false;
+    throw error;
   }
-  // Firefox leaves blank tabs out of Reopen Closed Tab.
-  location.replace('about:blank');
-  return true;
 }
 
-async function closeOnceBlank(id: number): Promise<void> {
+/** Show this tab in place of the one that opened it. */
+async function replace(id: number): Promise<void> {
   const page = location.origin + location.pathname;
+  const self = await browser.tabs.getCurrent();
+  if (self?.id === undefined) return;
+  const old = await browser.tabs.get(id).catch(() => null);
+  // Already closed, left for another tab, or gone to another page: this tab isn't wanted.
+  if (!old?.active || old.url !== page) return browser.tabs.remove(self.id);
+  await browser.tabs.update(self.id, { active: true });
+  // Firefox leaves blank tabs out of Reopen Closed Tab.
+  await browser.tabs.update(id, { url: 'about:blank', loadReplace: true });
   for (let tries = 0; tries < 50 && (await browser.tabs.get(id)).url === page; tries++) {
     await new Promise((done) => setTimeout(done, 20));
   }

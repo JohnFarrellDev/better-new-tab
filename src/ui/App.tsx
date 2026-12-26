@@ -11,6 +11,7 @@ import { PomodoroPanel } from './PomodoroPanel';
 import { SearchBox } from './SearchBox';
 import { SettingsPanel } from './SettingsPanel';
 import { TaskList } from './TaskList';
+import { takeFocus } from './takeFocus';
 import { Timeline } from './Timeline';
 
 export function App() {
@@ -24,7 +25,10 @@ function Page({ store }: { store: Store }) {
   const toggle = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
   // Only when the page opens: closing settings returns to the settings button.
-  useEffect(() => search.current?.focus(), []);
+  useEffect(() => {
+    search.current?.focus();
+    takeFocus().catch((error: unknown) => console.error(error));
+  }, []);
   const endsAt = pomodoro.phase === 'idle' ? undefined : pomodoro.endsAt;
   useSecondTick(endsAt);
   const now = Date.now();

@@ -127,4 +127,4 @@ Four details are easy to break:
 - Firefox only allows `permissions.request` straight from a click. In `SettingsPanel.tsx`, nothing may be awaited before it.
 - A task list that was loading while you ticked or added something is out of date, so `useTodoist.ts` discards it. `tasks.editedAt` lets tabs notice each other's changes.
 - `sendPrompt.ts` must build to one file with no imports, because content scripts can't load modules. Import only types there.
-- Firefox keeps the cursor in the address bar of a new tab, so `takeFocus.ts` swaps that tab for one the add-on opens. Tabs opened in a container aren't swapped and start in the address bar.
+- Firefox keeps the cursor in the address bar of a new tab, so `takeFocus.ts` swaps that tab for one the add-on opens. The page must draw before the swap, and the new tab must load in the background, or every new tab takes twice as long to appear. Tabs opened in a container aren't swapped and start in the address bar.

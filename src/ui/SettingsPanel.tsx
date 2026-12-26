@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { checkCalendarLink, defaultBookmarkName, normaliseBookmarkUrl, originPattern } from '../links';
+import { ENGINES, findEngine } from '../search';
 import { DEFAULTS, write } from '../storage';
-import type { Settings, Store } from '../types';
+import type { SearchEngine, Settings, Store } from '../types';
+import { MAX_BREAK_MIN, MAX_FOCUS_MIN } from './PomodoroPanel';
 
 const WEEK = [
   [1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun'],
@@ -18,6 +20,7 @@ function wholeNumber(text: string, min: number, max: number): number | null {
 }
 
 export function SettingsPanel({ settings, onClose }: { settings: Settings; onClose: () => void }) {
+  const [searchEngine, setSearchEngine] = useState(findEngine(settings.searchEngine).id);
   const [token, setToken] = useState(settings.todoistToken);
   const [links, setLinks] = useState(settings.calendarUrls.join('\n'));
   const [bookmarks, setBookmarks] = useState<BookmarkRow[]>(() => settings.bookmarks.map((b) => ({ ...b, key: crypto.randomUUID() })));
@@ -64,14 +67,14 @@ export function SettingsPanel({ settings, onClose }: { settings: Settings; onClo
       return [];
     });
 
-    const focus = wholeNumber(focusMin, 1, 180);
-    const rest = wholeNumber(breakMin, 1, 60);
-    if (focus === null) found.focus = 'Enter a whole number from 1 to 180.';
-    if (rest === null) found.break = 'Enter a whole number from 1 to 60.';
+    const focus = wholeNumber(focusMin, 1, MAX_FOCUS_MIN);
+    const rest = wholeNumber(breakMin, 1, MAX_BREAK_MIN);
+    if (focus === null) found.focus = `Enter a whole number from 1 to ${MAX_FOCUS_MIN}.`;
+    if (rest === null) found.break = `Enter a whole number from 1 to ${MAX_BREAK_MIN}.`;
 
     if (Object.keys(found).length > 0 || focus === null || rest === null) return { errors: found };
     return {
-      next: { todoistToken: token.trim(), calendarUrls, bookmarks: nextBookmarks, meetings: nextMeetings, focusMin: focus, breakMin: rest },
+      next: { searchEngine, todoistToken: token.trim(), calendarUrls, bookmarks: nextBookmarks, meetings: nextMeetings, focusMin: focus, breakMin: rest },
     };
   }
 
@@ -124,6 +127,19 @@ export function SettingsPanel({ settings, onClose }: { settings: Settings; onClo
         Everything here, including your token and calendar links, is stored unencrypted in this Firefox profile. Anyone who can open your
         profile folder can read it.
       </p>
+
+      <section>
+        <h2>Search</h2>
+        <Field label="Search with" hint="You can still pick another one for a single search.">
+          <select value={searchEngine} onChange={(e) => setSearchEngine(e.target.value as SearchEngine)}>
+            {ENGINES.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </section>
 
       <section>
         <h2>Todoist</h2>
@@ -269,10 +285,10 @@ export function SettingsPanel({ settings, onClose }: { settings: Settings; onClo
         <h2>Focus timer</h2>
         <div className="row-fields">
           <Field label="Focus minutes">
-            <input type="number" min={1} max={180} value={focusMin} onChange={(e) => setFocusMin(e.target.value)} {...invalid('focus')} />
+            <input type="number" min={1} max={MAX_FOCUS_MIN} value={focusMin} onChange={(e) => setFocusMin(e.target.value)} {...invalid('focus')} />
           </Field>
           <Field label="Break minutes">
-            <input type="number" min={1} max={60} value={breakMin} onChange={(e) => setBreakMin(e.target.value)} {...invalid('break')} />
+            <input type="number" min={1} max={MAX_BREAK_MIN} value={breakMin} onChange={(e) => setBreakMin(e.target.value)} {...invalid('break')} />
           </Field>
         </div>
         <ErrorText id="focus" errors={errors} />

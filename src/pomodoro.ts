@@ -28,6 +28,21 @@ export function togglePause(p: Pomodoro, now: number): Pomodoro {
     : { phase, task, pausedMs: p.endsAt - now };
 }
 
+/** Add or take away time from this session only. Never takes away all that is left. */
+export function adjust(p: Pomodoro, deltaMs: number, now: number): Pomodoro {
+  if (p.phase === 'idle' || isFinished(p, now) || remaining(p, now) + deltaMs <= 0) return p;
+  const { phase, task } = p;
+  return p.pausedMs !== undefined
+    ? { phase, task, pausedMs: p.pausedMs + deltaMs }
+    : { phase, task, endsAt: p.endsAt + deltaMs };
+}
+
+/** The next multiple of `step` in that direction, kept from 1 to `max`. */
+export function stepMinutes(minutes: number, step: number, direction: 1 | -1, max: number): number {
+  const next = direction === 1 ? (Math.floor(minutes / step) + 1) * step : (Math.ceil(minutes / step) - 1) * step;
+  return Math.min(max, Math.max(1, next));
+}
+
 export function clickTask(p: Pomodoro, task: FocusTask, focusMs: number, now: number): Pomodoro {
   if (p.phase !== 'focus' || isFinished(p, now)) return startFocus(task, focusMs, now);
   if (p.task?.id === task.id) return togglePause(p, now);

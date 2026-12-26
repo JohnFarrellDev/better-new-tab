@@ -1,8 +1,9 @@
-/** Ends pomodoro phases and fetches calendars, once for however many tabs are open. */
+/** Ends pomodoro phases, fetches calendars and vouches for prompts, once for however many tabs are open. */
 import { loadProblem, mergeFeeds, parseCalendar, type FeedResult } from './calendar';
 import { originPattern } from './links';
-import { isStale, REFRESH_CALENDARS } from './messages';
+import { isClaimPrompt, isStale, REFRESH_CALENDARS, type ClaimPrompt } from './messages';
 import { settle } from './pomodoro';
+import { isFreshPrompt, promptKey } from './search';
 import { onStoreChange, readAll, write } from './storage';
 import { MINUTE } from './time';
 import type { Pomodoro } from './types';
@@ -96,4 +97,18 @@ browser.runtime.onMessage.addListener((message: unknown) => {
     refreshing = null;
   });
   return refreshing;
+});
+
+/* ---------- Search prompts ---------- */
+
+/** True if this prompt was just typed in Focus Tab. Forgets it, so it can only be sent once. */
+async function claimPrompt({ host, prompt }: ClaimPrompt): Promise<boolean> {
+  const key = promptKey(host, prompt);
+  const found = await browser.storage.session.get(key);
+  await browser.storage.session.remove(key);
+  return isFreshPrompt(found[key], Date.now());
+}
+
+browser.runtime.onMessage.addListener((message: unknown) => {
+  if (isClaimPrompt(message)) return claimPrompt(message);
 });

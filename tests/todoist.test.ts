@@ -45,7 +45,7 @@ describe('Todoist API', () => {
 
 it('fills in settings missing from an older version', () => {
   expect(withDefaults('settings', { todoistToken: 't', focusMin: 50 })).toEqual({
-    todoistToken: 't', calendarUrls: [], meetings: [], bookmarks: [], focusMin: 50, breakMin: 5,
+    searchEngine: 'google', todoistToken: 't', calendarUrls: [], meetings: [], bookmarks: [], focusMin: 50, breakMin: 5,
   });
   expect(withDefaults('settings', undefined).focusMin).toBe(25);
 });

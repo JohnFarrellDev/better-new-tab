@@ -1,6 +1,7 @@
 import type { Settings, Store } from './types';
 
 export const DEFAULT_SETTINGS: Settings = {
+  searchEngine: 'google',
   todoistToken: '',
   calendarUrls: [],
   meetings: [],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clickTask, IDLE, isFinished, remaining, settle, startFocus, togglePause } from '../src/pomodoro';
+import { adjust, clickTask, IDLE, isFinished, remaining, settle, startFocus, stepMinutes, togglePause } from '../src/pomodoro';
 import { countdown, MINUTE } from '../src/time';
 import type { Pomodoro } from '../src/types';
 
@@ -37,6 +37,31 @@ describe('clicking a task', () => {
     expect(paused).toEqual({ phase: 'focus', task: write, pausedMs: 15 * MINUTE });
     const resumed = clickTask(paused, write, FOCUS, T0 + 60 * MINUTE);
     expect(resumed).toEqual({ phase: 'focus', task: write, endsAt: T0 + 75 * MINUTE });
+  });
+});
+
+describe('adjusting', () => {
+  it('moves the end of a running session', () => {
+    expect(adjust(focusing, 5 * MINUTE, T0)).toEqual({ ...focusing, endsAt: T0 + 30 * MINUTE });
+    expect(adjust(focusing, -5 * MINUTE, T0)).toEqual({ ...focusing, endsAt: T0 + 20 * MINUTE });
+  });
+  it('changes what is left of a paused session without resuming it', () => {
+    const paused = togglePause(focusing, T0 + 10 * MINUTE);
+    expect(adjust(paused, 5 * MINUTE, T0 + FOCUS * 9)).toEqual({ phase: 'focus', task: write, pausedMs: 20 * MINUTE });
+  });
+  it('leaves an idle or finished timer alone, and never removes all the time left', () => {
+    expect(adjust(IDLE, 5 * MINUTE, T0)).toEqual(IDLE);
+    expect(adjust(focusing, 5 * MINUTE, T0 + FOCUS)).toEqual(focusing);
+    expect(adjust(focusing, -5 * MINUTE, T0 + 20 * MINUTE)).toEqual(focusing);
+  });
+  it('steps lengths to round numbers within limits', () => {
+    expect(stepMinutes(25, 5, 1, 180)).toBe(30);
+    expect(stepMinutes(25, 5, -1, 180)).toBe(20);
+    expect(stepMinutes(23, 5, 1, 180)).toBe(25);
+    expect(stepMinutes(23, 5, -1, 180)).toBe(20);
+    expect(stepMinutes(5, 5, -1, 180)).toBe(1);
+    expect(stepMinutes(1, 5, 1, 180)).toBe(5);
+    expect(stepMinutes(180, 5, 1, 180)).toBe(180);
   });
 });
 

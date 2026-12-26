@@ -13,7 +13,11 @@ export interface Bookmark {
   url: string;
 }
 
+export type SearchEngine = 'claude' | 'chatgpt' | 'gemini' | 'google';
+
 export interface Settings {
+  /** What the search box starts on. */
+  searchEngine: SearchEngine;
   todoistToken: string;
   calendarUrls: string[];
   meetings: Meeting[];

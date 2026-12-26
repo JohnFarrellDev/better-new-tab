@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "TZ=Europe/London vitest run",
     "build": "npm run typecheck && vite build",
+    "postbuild": "rm -rf /mnt/c/Users/John/Documents/focus-tab && cp -r dist /mnt/c/Users/John/Documents/focus-tab && web-ext build -s dist -a /mnt/c/Users/John/Documents --filename focus-tab.xpi --overwrite-dest",
     "lint:ext": "web-ext lint -s dist",
     "package": "npm run build && web-ext build -s dist -a web-ext-artifacts --overwrite-dest",
     "sign": "npm run build && web-ext sign -s dist -a web-ext-artifacts --channel unlisted"

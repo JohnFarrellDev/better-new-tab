@@ -1,10 +1,15 @@
-import { IDLE, isPaused, remaining, startFocus, togglePause } from '../pomodoro';
+import { adjust, IDLE, isPaused, remaining, startFocus, stepMinutes, togglePause } from '../pomodoro';
 import { write } from '../storage';
 import { countdown, MINUTE } from '../time';
 import type { Pomodoro, Settings } from '../types';
 
+export const MAX_FOCUS_MIN = 180;
+export const MAX_BREAK_MIN = 60;
+const NUDGE = 5 * MINUTE;
+
 export function PomodoroPanel({ pomodoro, settings, now }: { pomodoro: Pomodoro; settings: Settings; now: number }) {
   const save = (next: Pomodoro) => void write({ pomodoro: next });
+  const saveLength = (change: Partial<Settings>) => void write({ settings: { ...settings, ...change } });
 
   if (pomodoro.phase === 'idle') {
     return (
@@ -15,6 +20,10 @@ export function PomodoroPanel({ pomodoro, settings, now }: { pomodoro: Pomodoro;
         <button type="button" className="button" onClick={() => save(startFocus(null, settings.focusMin * MINUTE, Date.now()))}>
           Start without a task
         </button>
+        <div className="steppers">
+          <Stepper label="Focus" minutes={settings.focusMin} step={5} max={MAX_FOCUS_MIN} onChange={(focusMin) => saveLength({ focusMin })} />
+          <Stepper label="Break" minutes={settings.breakMin} step={1} max={MAX_BREAK_MIN} onChange={(breakMin) => saveLength({ breakMin })} />
+        </div>
       </section>
     );
   }
@@ -39,7 +48,40 @@ export function PomodoroPanel({ pomodoro, settings, now }: { pomodoro: Pomodoro;
             {onBreak ? 'Skip break' : 'Stop'}
           </button>
         </p>
+        <p className="actions">
+          <button
+            type="button"
+            className="button"
+            aria-label="Take away 5 minutes"
+            disabled={remaining(pomodoro, now) <= NUDGE}
+            onClick={() => save(adjust(pomodoro, -NUDGE, Date.now()))}
+          >
+            −5 min
+          </button>
+          <button type="button" className="button" aria-label="Add 5 minutes" onClick={() => save(adjust(pomodoro, NUDGE, Date.now()))}>
+            +5 min
+          </button>
+        </p>
       </div>
     </section>
+  );
+}
+
+interface StepperProps { label: string; minutes: number; step: number; max: number; onChange: (minutes: number) => void }
+
+function Stepper({ label, minutes, step, max, onChange }: StepperProps) {
+  return (
+    <div className="stepper" role="group" aria-label={`${label} length`}>
+      <span className="muted">{label}</span>
+      <button type="button" className="button" aria-label={`Shorter ${label.toLowerCase()}`} disabled={minutes <= 1} onClick={() => onChange(stepMinutes(minutes, step, -1, max))}>
+        −
+      </button>
+      <span className="stepper-value" aria-live="polite">
+        {minutes} min
+      </span>
+      <button type="button" className="button" aria-label={`Longer ${label.toLowerCase()}`} disabled={minutes >= max} onClick={() => onChange(stepMinutes(minutes, step, 1, max))}>
+        +
+      </button>
+    </div>
   );
 }

@@ -1,8 +1,8 @@
 # Focus Tab
 
-A calm new tab page for Firefox 140 and later. It shows your next meeting, the next 90 minutes, a focus timer and today's Todoist tasks.
+A calm new tab page for Firefox 140 and later. It has a search box for Claude, ChatGPT, Gemini or Google, and shows your next meeting, the next 90 minutes, a focus timer and today's Todoist tasks.
 
-Your Todoist token is only ever sent to `api.todoist.com`. Calendars are fetched straight from the links you give. Everything is stored in your Firefox profile, unencrypted, and there is no other server.
+Your Todoist token is only ever sent to `api.todoist.com`. Calendars are fetched straight from the links you give. Searches go only to the site you pick. Everything is stored in your Firefox profile, unencrypted, and there is no other server.
 
 ## Set up Firefox from scratch
 
@@ -42,7 +42,7 @@ Mozilla signs each version number once, so raise `version` in `public/manifest.j
 **To keep it without signing**, use Firefox Developer Edition, Nightly or ESR. Ordinary Firefox ignores this setting.
 
 1. In `about:config`, set `xpinstall.signatures.required` to `false`.
-2. Run `npm run package`, then install the `.zip` from `web-ext-artifacts/` as in step 3 above.
+2. Run `npm run build`, then install `focus-tab.xpi` from your Windows Documents folder as in step 3 above.
 
 ### 3. Let it be your new tab page
 
@@ -71,7 +71,13 @@ Treat the token and calendar links like passwords: anyone who has one can use it
 
 If your employer blocks publishing a calendar, add your weekly slots under **Regular meetings**.
 
-### 5. Allow notifications
+### 5. Choose where to search
+
+New tabs open with the cursor in the search box: type and press Enter. Under **Settings**, **Search**, choose whether it starts on Claude, ChatGPT, Gemini or Google. The choices under the box change it for one search.
+
+Sign in to the chat sites first. Focus Tab sends the prompt for you, so you don't need a userscript. It only sends what you typed in Focus Tab, never a prompt in a link from another site.
+
+### 6. Allow notifications
 
 The timer tells you when a session or break ends through your system's notifications. If none appear, check that Firefox may send them and that do not disturb is off:
 
@@ -86,7 +92,7 @@ The timer tells you when a session or break ends through your system's notificat
 | `npm run watch` | Rebuild `dist/` on every change. Reload the add-on in `about:debugging` to see it. |
 | `npm run typecheck` | Check types |
 | `npm test` | Run the unit tests in the Europe/London time zone |
-| `npm run build` | Check types and build `dist/` |
+| `npm run build` | Check types, build `dist/`, and put a copy and an installable `focus-tab.xpi` in `C:\Users\John\Documents` |
 | `npm run lint:ext` | Check `dist/` against Mozilla's rules |
 | `npm run package` | Build a `.zip` in `web-ext-artifacts/` |
 | `npm run sign` | Build and have Mozilla sign it as unlisted |
@@ -95,10 +101,11 @@ The timer tells you when a session or break ends through your system's notificat
 
 ## How the code fits together
 
-There are two pages, and they talk almost entirely through `browser.storage.local`. A tab writes a change, and every open tab and the background page hear about it from `storage.onChanged`.
+There are two pages and a content script. The pages talk almost entirely through `browser.storage.local`. A tab writes a change, and every open tab and the background page hear about it from `storage.onChanged`.
 
 - **The new tab page** (`index.html`, `src/ui/`) shows what is in storage, changes the timer when you click, and talks to Todoist.
-- **The background page** (`background.html`, `src/background.ts`) ends timer phases and fetches calendars. There is only one, so you get one notification however many tabs are open. Firefox unloads it when idle and an alarm wakes it.
+- **The background page** (`background.html`, `src/background.ts`) ends timer phases, fetches calendars and confirms which prompts were typed in Focus Tab. There is only one, so you get one notification however many tabs are open. Firefox unloads it when idle and an alarm wakes it.
+- **The content script** (`src/sendPrompt.ts`) runs on the chat sites when they open with `?q=`, and presses Send. If a site changes its page and prompts stop sending, update its selectors there.
 
 The rules live in plain functions with no browser calls, which is what the tests cover:
 
@@ -109,12 +116,14 @@ The rules live in plain functions with no browser calls, which is what the tests
 | `calendar.ts` | iCalendar parsing, repeats, time zones, join links, keeping old events when a feed fails |
 | `meetings.ts` | Turning weekly slots into events |
 | `agenda.ts` | Current and next events, clashes, timeline rows |
+| `search.ts` | Search engines, their addresses, and how long a typed prompt stays valid |
 | `links.ts` | Rules for bookmark addresses and calendar links |
 | `time.ts` | Wording for times and durations |
 
 `todoist.ts` is the Todoist client, and `storage.ts` reads settings over their defaults so ones saved by older versions still work.
 
-Two details are easy to break:
+Three details are easy to break:
 
 - Firefox only allows `permissions.request` straight from a click. In `SettingsPanel.tsx`, nothing may be awaited before it.
 - A task list that was loading while you ticked or added something is out of date, so `useTodoist.ts` discards it. `tasks.editedAt` lets tabs notice each other's changes.
+- `sendPrompt.ts` must build to one file with no imports, because content scripts can't load modules. Import only types there.

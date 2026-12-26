@@ -8,6 +8,7 @@ import type { Store } from '../types';
 import { useSecondTick, useStore, useWhileVisible } from './hooks';
 import { NextEvent } from './NextEvent';
 import { PomodoroPanel } from './PomodoroPanel';
+import { SearchBox } from './SearchBox';
 import { SettingsPanel } from './SettingsPanel';
 import { TaskList } from './TaskList';
 import { Timeline } from './Timeline';
@@ -21,6 +22,9 @@ function Page({ store }: { store: Store }) {
   const { settings, pomodoro, calendar } = store;
   const [showSettings, setShowSettings] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  // Only when the page opens: closing settings returns to the settings button.
+  useEffect(() => search.current?.focus(), []);
   const endsAt = pomodoro.phase === 'idle' ? undefined : pomodoro.endsAt;
   useSecondTick(endsAt);
   const now = Date.now();
@@ -75,6 +79,7 @@ function Page({ store }: { store: Store }) {
           <SettingsPanel settings={settings} onClose={closeSettings} />
         ) : (
           <>
+            <SearchBox defaultEngine={settings.searchEngine} input={search} />
             <NextEvent
               agenda={agenda}
               now={now}

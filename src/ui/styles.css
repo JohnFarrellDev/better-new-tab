@@ -1,3 +1,5 @@
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+
 :root {
   color-scheme: dark;
   --bg: #20344a;
@@ -58,6 +60,8 @@ a:hover { text-decoration-color: currentColor; }
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* Even for elements whose class sets a display. */
+[hidden] { display: none !important; }
 .muted { color: var(--muted); }
 .warning { color: var(--warning); }
 
@@ -202,7 +206,8 @@ input:not([type='checkbox'], [type='radio']), select, textarea {
 .stepper-value { min-width: 4.5rem; text-align: center; font-variant-numeric: tabular-nums; }
 
 /* Tasks */
-.tasks { margin-top: 2.25rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
+.tasks { margin-top: 2.25rem; }
+.tasks, .tasks-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
 h2 { font-size: 1.3rem; font-weight: 700; }
 .tabs { display: flex; flex-wrap: wrap; column-gap: 1.4rem; border-bottom: 1.5px solid var(--line); }
 .tabs button {

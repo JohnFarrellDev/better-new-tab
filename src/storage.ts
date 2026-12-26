@@ -41,6 +41,43 @@ export async function readAll(): Promise<Store> {
 
 export async function write(values: Partial<Store>): Promise<void> {
   await browser.storage.local.set(values);
+  saveCopy(values);
+}
+
+/* ---------- Copy for drawing at once ---------- */
+
+/**
+ * browser.storage can only be read asynchronously, which would leave a new tab blank meanwhile. So
+ * a copy is kept in localStorage for the first draw. browser.storage is still the truth: every
+ * page reads it straight after drawing, which also puts right a copy that has fallen behind.
+ */
+const copyKey = (key: keyof Store) => `copy:${key}`;
+
+/** Null if any part is missing or unreadable. */
+export function readCopy(): Store | null {
+  try {
+    const entries = KEYS.map((key) => {
+      const text = localStorage.getItem(copyKey(key));
+      if (text === null) throw new Error('No copy yet');
+      return [key, withDefaults(key, JSON.parse(text))];
+    });
+    return Object.fromEntries(entries) as unknown as Store;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCopy(values: Partial<Store>): void {
+  for (const key of KEYS) {
+    if (!(key in values)) continue;
+    try {
+      const text = JSON.stringify(values[key]);
+      if (localStorage.getItem(copyKey(key)) !== text) localStorage.setItem(copyKey(key), text);
+    } catch {
+      // Too big to copy. Without one, new tabs wait for browser.storage.
+      localStorage.removeItem(copyKey(key));
+    }
+  }
 }
 
 /** Calls back with just the keys that changed. Returns a function that stops listening. */

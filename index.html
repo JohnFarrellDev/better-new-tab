@@ -6,9 +6,231 @@
     <meta name="color-scheme" content="dark light" />
     <title>New tab</title>
     <link rel="icon" href="./icon.svg" />
+    <!-- styles: vite.config.ts puts src/ui/styles.css here -->
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="./src/ui/main.tsx"></script>
+    <!-- Everything that never changes is here. page.ts fills in the rest, then shows it. -->
+    <div class="page" id="page" hidden>
+      <header class="topbar">
+        <nav aria-label="Bookmarks"><ul class="bookmarks" id="bookmarks"></ul></nav>
+        <button type="button" class="quiet" id="settings-toggle" aria-expanded="false">Settings</button>
+      </header>
+      <main id="main">
+        <div id="today">
+          <search>
+            <form class="search" id="search">
+              <div class="quick-add">
+                <input id="search-text" autocomplete="off" enterkeyhint="go" autofocus />
+                <button type="submit" class="button" id="search-submit">Search</button>
+              </div>
+              <fieldset class="engines" id="engines">
+                <legend class="visually-hidden">Search with</legend>
+                <label><input type="radio" name="engine" value="claude" /><span>Claude</span></label>
+                <label><input type="radio" name="engine" value="chatgpt" /><span>ChatGPT</span></label>
+                <label><input type="radio" name="engine" value="gemini" /><span>Gemini</span></label>
+                <label><input type="radio" name="engine" value="google" /><span>Google</span></label>
+              </fieldset>
+            </form>
+          </search>
+
+          <section class="next" aria-label="Next event">
+            <h1><strong id="next-title"></strong><span id="next-when"></span></h1>
+            <p class="next-detail" id="next-detail" hidden></p>
+            <p class="warning" id="next-clash" hidden></p>
+            <p class="actions" id="next-join" hidden></p>
+            <p class="warning" id="next-error" hidden></p>
+          </section>
+
+          <section class="timeline" id="timeline" aria-label="The next 90 minutes">
+            <div aria-hidden="true" id="ticks"></div>
+            <ul id="blocks"></ul>
+          </section>
+
+          <section class="pomodoro" id="timer-idle" aria-label="Focus timer" hidden>
+            <p class="pomodoro-idle" id="timer-hint"></p>
+            <button type="button" class="button" id="timer-start">Start without a task</button>
+            <div class="steppers">
+              <div class="stepper" role="group" aria-label="Focus length">
+                <span class="muted">Focus</span>
+                <button type="button" class="button" aria-label="Shorter focus" id="focus-less">−</button>
+                <span class="stepper-value" aria-live="polite" id="focus-length"></span>
+                <button type="button" class="button" aria-label="Longer focus" id="focus-more">+</button>
+              </div>
+              <div class="stepper" role="group" aria-label="Break length">
+                <span class="muted">Break</span>
+                <button type="button" class="button" aria-label="Shorter break" id="break-less">−</button>
+                <span class="stepper-value" aria-live="polite" id="break-length"></span>
+                <button type="button" class="button" aria-label="Longer break" id="break-more">+</button>
+              </div>
+            </div>
+          </section>
+          <section class="pomodoro" id="timer-active" aria-label="Focus timer" hidden>
+            <p class="digits" role="timer" id="timer-digits"></p>
+            <div class="pomodoro-side">
+              <p class="pomodoro-task"><span id="timer-task"></span><span class="muted" id="timer-paused" hidden> (paused)</span></p>
+              <p class="actions">
+                <button type="button" class="button button-main" id="timer-pause"></button>
+                <button type="button" class="button" id="timer-stop"></button>
+              </p>
+              <p class="actions">
+                <button type="button" class="button" aria-label="Take away 5 minutes" id="timer-less">−5 min</button>
+                <button type="button" class="button" aria-label="Add 5 minutes" id="timer-more">+5 min</button>
+              </p>
+            </div>
+          </section>
+
+          <section class="tasks" aria-labelledby="tasks-title">
+            <h2 id="tasks-title">Today</h2>
+            <p class="muted" id="tasks-setup" hidden>Add your Todoist token in settings to see today's tasks here.</p>
+            <div class="tasks-body" id="tasks-body" hidden>
+              <div class="tabs" role="group" aria-label="Project" id="tabs"></div>
+              <form class="quick-add" id="add">
+                <input aria-label="Add a task" id="add-text" />
+                <button type="submit" class="button" id="add-submit">Add</button>
+              </form>
+              <div role="status">
+                <p class="notice" id="notice" hidden>
+                  <span id="notice-text"></span>
+                  <button type="button" class="link" id="notice-action"></button>
+                  <button type="button" class="link" id="notice-dismiss">Dismiss</button>
+                </p>
+                <p class="notice warning" id="load-error" hidden>
+                  <span id="load-error-text"></span>
+                  <button type="button" class="link" id="load-retry">Try again</button>
+                </p>
+              </div>
+              <ul class="task-list" id="tasks" hidden></ul>
+              <p class="muted" id="tasks-empty" hidden></p>
+              <p id="tasks-more" hidden><a id="tasks-more-link"></a></p>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <template id="task-row">
+      <li class="task">
+        <button type="button" class="tick-button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m7.5 12.5 3 3 6-6.5" /></svg>
+        </button>
+        <button type="button" class="task-name"><span></span><span class="task-state" hidden></span></button>
+        <span class="due" hidden></span>
+      </li>
+    </template>
+
+    <template id="settings-panel">
+      <div class="settings">
+        <h1>Settings</h1>
+        <p class="muted">
+          Everything here, including your token and calendar links, is stored unencrypted in this Firefox profile. Anyone who can open your
+          profile folder can read it.
+        </p>
+
+        <section>
+          <h2>Search</h2>
+          <label class="field">
+            <span>Search with</span>
+            <select name="searchEngine">
+              <option value="claude">Claude</option>
+              <option value="chatgpt">ChatGPT</option>
+              <option value="gemini">Gemini</option>
+              <option value="google">Google</option>
+            </select>
+            <span class="muted">You can still pick another one for a single search.</span>
+          </label>
+        </section>
+
+        <section>
+          <h2>Todoist</h2>
+          <label class="field">
+            <span>API token</span>
+            <input type="password" name="token" autocomplete="off" spellcheck="false" />
+            <span class="muted">In Todoist, open Settings, Integrations, Developer, then copy the API token.</span>
+          </label>
+        </section>
+
+        <section>
+          <h2>Calendars</h2>
+          <label class="field">
+            <span>Calendar links, one per line</span>
+            <textarea name="links" rows="3" spellcheck="false" autocomplete="off"></textarea>
+          </label>
+          <ul class="hints">
+            <li>
+              <strong>Google Calendar:</strong> Settings, choose your calendar, Integrate calendar, then copy "Secret address in iCal format".
+            </li>
+            <li>
+              <strong>Outlook:</strong> Settings, Calendar, Shared calendars, Publish a calendar, then copy the ICS link, not the HTML one.
+            </li>
+          </ul>
+          <p class="muted">Anyone with one of these links can read that calendar. Firefox will ask you to allow each new site.</p>
+        </section>
+
+        <section>
+          <h2>Regular meetings</h2>
+          <p class="muted">For calendars you can't link. These repeat every week at the same local time.</p>
+          <button type="button" class="button" name="addMeeting">Add a meeting</button>
+        </section>
+
+        <section>
+          <h2>Bookmarks</h2>
+          <button type="button" class="button" name="addBookmark">Add a bookmark</button>
+        </section>
+
+        <section>
+          <h2>Focus timer</h2>
+          <div class="row-fields">
+            <label class="field"><span>Focus minutes</span><input type="number" name="focusMin" min="1" /></label>
+            <label class="field"><span>Break minutes</span><input type="number" name="breakMin" min="1" /></label>
+          </div>
+        </section>
+
+        <div class="save-bar">
+          <button type="button" class="button button-main" name="save">Save</button>
+          <button type="button" class="button" name="cancel">Cancel</button>
+          <div role="alert"></div>
+        </div>
+      </div>
+    </template>
+
+    <template id="meeting-row">
+      <fieldset class="row meeting-row">
+        <legend class="visually-hidden"></legend>
+        <div class="row-fields">
+          <label class="field field-grow"><span>Name</span><input name="name" /></label>
+          <label class="field"><span>Starts</span><input type="time" name="start" /></label>
+          <label class="field"><span>Minutes</span><input type="number" name="minutes" min="1" max="1440" /></label>
+        </div>
+        <div class="row-fields">
+          <div class="days">
+            <label><input type="checkbox" name="day" value="1" /><span>Mon</span></label>
+            <label><input type="checkbox" name="day" value="2" /><span>Tue</span></label>
+            <label><input type="checkbox" name="day" value="3" /><span>Wed</span></label>
+            <label><input type="checkbox" name="day" value="4" /><span>Thu</span></label>
+            <label><input type="checkbox" name="day" value="5" /><span>Fri</span></label>
+            <label><input type="checkbox" name="day" value="6" /><span>Sat</span></label>
+            <label><input type="checkbox" name="day" value="0" /><span>Sun</span></label>
+          </div>
+          <button type="button" class="link" name="remove">Remove</button>
+        </div>
+      </fieldset>
+    </template>
+
+    <template id="bookmark-row">
+      <fieldset class="row bookmark-row">
+        <legend class="visually-hidden"></legend>
+        <div class="row-fields">
+          <label class="field"><span>Name (optional)</span><input name="name" /></label>
+          <label class="field field-grow"><span>Address</span><input name="url" inputmode="url" spellcheck="false" placeholder="github.com" /></label>
+          <div class="row-buttons">
+            <button type="button" class="button" name="up">↑</button>
+            <button type="button" class="button" name="down">↓</button>
+            <button type="button" class="link" name="remove">Remove</button>
+          </div>
+        </div>
+      </fieldset>
+    </template>
+
+    <!-- script: vite.config.ts puts src/ui/page.ts here -->
   </body>
 </html>

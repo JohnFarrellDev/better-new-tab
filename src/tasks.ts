@@ -11,10 +11,10 @@ export function dueAt(due: Due): number {
 }
 
 export function sortTasks(tasks: Task[]): Task[] {
-  const key = (t: Task) => (t.due ? dueAt(t.due) : Number.MAX_SAFE_INTEGER);
-  return [...tasks].sort(
-    (a, b) => b.priority - a.priority || key(a) - key(b) || a.child_order - b.child_order,
-  );
+  return tasks
+    .map((task) => ({ task, at: task.due ? dueAt(task.due) : Number.MAX_SAFE_INTEGER }))
+    .sort((a, b) => b.task.priority - a.task.priority || a.at - b.at || a.task.child_order - b.task.child_order)
+    .map(({ task }) => task);
 }
 
 export function dueLabel(due: Due | null, now: number): { text: string; overdue: boolean } | null {
@@ -33,6 +33,8 @@ export function isDueLater(due: Due | null, now: number): boolean {
 
 /** Todoist task names can hold Markdown; show them as plain text. */
 export function stripMarkdown(text: string): string {
+  // Most names have none, and new tabs wait for this.
+  if (!/[`*_~[#>-]/.test(text)) return text.trim();
   const code: string[] = [];
   return (
     text

@@ -94,16 +94,17 @@ The timer tells you when a session or break ends through your system's notificat
 | `npm test` | Run the unit tests in the Europe/London time zone |
 | `npm run build` | Check types, build `dist/`, and put a copy and an installable `focus-tab.xpi` in `C:\Users\John\Documents` |
 | `npm run lint:ext` | Check `dist/` against Mozilla's rules |
+| `FIREFOX=/path/to/firefox npm run bench -- new=focus-tab.xpi old=old.xpi` | Time new tabs in a headless Firefox with a throwaway profile, comparing builds |
 | `npm run package` | Build a `.zip` in `web-ext-artifacts/` |
 | `npm run sign` | Build and have Mozilla sign it as unlisted |
 
-`lint:ext` should report no errors. Its three warnings are expected: two come from React's own code, and one says that Firefox for Android needs version 142, which this add-on doesn't target.
+`lint:ext` should report no errors. Its one warning is expected: it says that Firefox for Android needs version 142, which this add-on doesn't target.
 
 ## How the code fits together
 
 There are two pages and a content script. The pages talk almost entirely through `browser.storage.local`. A tab writes a change, and every open tab and the background page hear about it from `storage.onChanged`.
 
-- **The new tab page** (`index.html`, `src/ui/`) shows what is in storage, changes the timer when you click, and talks to Todoist.
+- **The new tab page** (`index.html`, `src/ui/`) is plain HTML and TypeScript with no framework. `index.html` holds everything that doesn't change, `page.ts` fills in the rest, and `vite.config.ts` puts them together as one page and one script. It shows what is in storage, changes the timer when you click, and talks to Todoist.
 - **The background page** (`background.html`, `src/background.ts`) ends timer phases, fetches calendars and confirms which prompts were typed in Focus Tab. There is only one, so you get one notification however many tabs are open. Firefox unloads it when idle and an alarm wakes it.
 - **The content script** (`src/sendPrompt.ts`) runs on the chat sites when they open with `?q=`, and presses Send. If a site changes its page and prompts stop sending, update its selectors there.
 
@@ -122,9 +123,11 @@ The rules live in plain functions with no browser calls, which is what the tests
 
 `todoist.ts` is the Todoist client, and `storage.ts` reads settings over their defaults so ones saved by older versions still work.
 
-Four details are easy to break:
+Five details are easy to break:
 
 - Firefox only allows `permissions.request` straight from a click. In `SettingsPanel.tsx`, nothing may be awaited before it.
 - A task list that was loading while you ticked or added something is out of date, so `useTodoist.ts` discards it. `tasks.editedAt` lets tabs notice each other's changes.
 - `sendPrompt.ts` must build to one file with no imports, because content scripts can't load modules. Import only types there.
+- New tabs draw before `browser.storage` can answer, from a copy that `storage.ts` keeps in `localStorage`. Save through `write()` so the copy keeps up.
+- `page.ts` runs before anything appears. Until the first draw it must not focus anything, measure anything or call `browser.*`, which together cost more than drawing does. Run `npm run bench` after changing it.
 - Firefox keeps the cursor in the address bar of a new tab, so `takeFocus.ts` swaps that tab for one the add-on opens. The page must draw before the swap, and the new tab must load in the background, or every new tab takes twice as long to appear. Tabs opened in a container aren't swapped and start in the address bar.

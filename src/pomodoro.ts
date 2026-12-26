@@ -1,5 +1,8 @@
 import type { FocusTask, Pomodoro } from './types';
 
+export const MAX_FOCUS_MIN = 180;
+export const MAX_BREAK_MIN = 60;
+
 export const IDLE: Pomodoro = { phase: 'idle' };
 
 export function startFocus(task: FocusTask | null, focusMs: number, now: number): Pomodoro {

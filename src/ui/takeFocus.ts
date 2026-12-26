@@ -7,12 +7,13 @@
 /** Holds the id of the tab being replaced. localStorage, because the new page must read it at once. */
 const REPLACING = 'replacingTab';
 
-/** Call once the page is drawn. */
-export async function takeFocus(): Promise<void> {
+/** Call once the page is drawn, because loading the other tab would hold that up. `focus` puts the cursor where it belongs. */
+export async function takeFocus(focus: () => void): Promise<void> {
+  focus();
   const replaced = localStorage.getItem(REPLACING);
   if (replaced !== null) {
     localStorage.removeItem(REPLACING);
-    return replace(Number(replaced));
+    return replace(Number(replaced), focus);
   }
   // Reloading, going back, or the Home button in a used tab: keep the tab and its history.
   const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
@@ -32,14 +33,15 @@ export async function takeFocus(): Promise<void> {
 }
 
 /** Show this tab in place of the one that opened it. */
-async function replace(id: number): Promise<void> {
+async function replace(id: number, focus: () => void): Promise<void> {
   const page = location.origin + location.pathname;
-  const self = await browser.tabs.getCurrent();
+  const [self, old] = await Promise.all([browser.tabs.getCurrent(), browser.tabs.get(id).catch(() => null)]);
   if (self?.id === undefined) return;
-  const old = await browser.tabs.get(id).catch(() => null);
   // Already closed, left for another tab, or gone to another page: this tab isn't wanted.
   if (!old?.active || old.url !== page) return browser.tabs.remove(self.id);
   await browser.tabs.update(self.id, { active: true });
+  // Firefox can drop focus that was set while the tab was hidden.
+  focus();
   // Firefox leaves blank tabs out of Reopen Closed Tab.
   await browser.tabs.update(id, { url: 'about:blank', loadReplace: true });
   for (let tries = 0; tries < 50 && (await browser.tabs.get(id)).url === page; tries++) {

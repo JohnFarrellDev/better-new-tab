@@ -122,8 +122,9 @@ The rules live in plain functions with no browser calls, which is what the tests
 
 `todoist.ts` is the Todoist client, and `storage.ts` reads settings over their defaults so ones saved by older versions still work.
 
-Three details are easy to break:
+Four details are easy to break:
 
 - Firefox only allows `permissions.request` straight from a click. In `SettingsPanel.tsx`, nothing may be awaited before it.
 - A task list that was loading while you ticked or added something is out of date, so `useTodoist.ts` discards it. `tasks.editedAt` lets tabs notice each other's changes.
 - `sendPrompt.ts` must build to one file with no imports, because content scripts can't load modules. Import only types there.
+- Firefox keeps the cursor in the address bar of a new tab, so `takeFocus.ts` swaps that tab for one the add-on opens. Tabs opened in a container aren't swapped and start in the address bar.
